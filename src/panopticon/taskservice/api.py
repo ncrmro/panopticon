@@ -158,6 +158,7 @@ class RepoIn(BaseModel):
     git_url: str
     default_base: str = "main"
     env_file: str | None = None
+    resident_agent: str | None = None
     image_layer_file: str | None = None
     capabilities: dict[str, Any] = Field(default_factory=dict)
     hook_file: str | None = None
@@ -173,6 +174,7 @@ class RepoOut(BaseModel):
     git_url: str
     default_base: str
     env_file: str | None = None
+    resident_agent: str | None = None
     image_layer_file: str | None = None
     capabilities: dict[str, Any] = Field(default_factory=dict)
     hook_file: str | None = None
@@ -190,6 +192,7 @@ class RepoPatchIn(BaseModel):
     git_url: str | None = None
     default_base: str | None = None
     env_file: str | None = None
+    resident_agent: str | None = None
     image_layer_file: str | None = None
     capabilities: dict[str, Any] | None = None
     hook_file: str | None = None
@@ -448,8 +451,8 @@ def create_app(service: TaskService) -> FastAPI:
 
     @app.get("/workflows/{name}/execution")
     async def workflow_execution(name: str) -> dict[str, Any]:
-        """How the runner executes this workflow's tasks: ``runner_type`` (``"docker"``/``"shell"``),
-        the shell ``script``, ``clone_repo``, and a shell ``workdir`` override."""
+        """How the runner executes this workflow's tasks: backend, shell settings, agent identity,
+        and forge polling/PR-timeout settings."""
         return await service.workflow_execution(name)
 
     # -- repos --------------------------------------------------------------------
@@ -556,8 +559,8 @@ def create_app(service: TaskService) -> FastAPI:
         return await service.operations(task_id)
 
     @app.post("/tasks/{task_id}/operations/{operation}")
-    async def apply_operation(task_id: str, operation: str) -> TaskOut:
-        return _task_out(await service.apply_operation(task_id, operation))
+    async def apply_operation(task_id: str, operation: str, note: str | None = None) -> TaskOut:
+        return _task_out(await service.apply_operation(task_id, operation, note=note))
 
     @app.get("/tasks/{task_id}/states")
     async def list_states(task_id: str) -> list[str]:
@@ -578,8 +581,8 @@ def create_app(service: TaskService) -> FastAPI:
         return {"overview": await service.workflow_overview(task_id)}
 
     @app.put("/tasks/{task_id}/state")
-    async def set_state(task_id: str, body: StateIn) -> TaskOut:
-        return _task_out(await service.set_state(task_id, body.state))
+    async def set_state(task_id: str, body: StateIn, note: str | None = None) -> TaskOut:
+        return _task_out(await service.set_state(task_id, body.state, note=note))
 
     @app.post("/tasks/{task_id}/transition")
     async def transition(task_id: str, body: TransitionIn) -> TaskOut:
